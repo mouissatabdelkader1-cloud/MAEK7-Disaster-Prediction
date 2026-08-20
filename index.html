@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAEK7 Disaster Prediction | التنبؤ بالكوارث</title>
+    <script type="importmap">
+        { "imports": { "@google/generative-ai": "https://esm.run/@google/generative-ai" } }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        :root {
+            --bg-dark: #0a0c12; --bg-card: #0f131c; --bg-input: #1a1e29;
+            --border: #2d3748; --text: #eef2ff; --text-muted: #9ca3af;
+            --primary: #10a37f; --disaster: #ef4444;
+        }
+        body.light-mode {
+            --bg-dark: #f3f4f6; --bg-card: #ffffff; --bg-input: #e5e7eb;
+            --border: #d1d5db; --text: #1f2937;
+        }
+        body { background: var(--bg-dark); color: var(--text); transition: all 0.3s; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { background: var(--bg-card); border-radius: 24px; padding: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 15px; align-items: center; }
+        .api-input { background: var(--bg-input); border: 1px solid var(--border); padding: 10px 16px; border-radius: 40px; color: var(--text); width: 300px; outline: none; }
+        .badge { background: var(--bg-input); padding: 6px 16px; border-radius: 40px; font-size: 12px; }
+        .scenario-types { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .scenario-btn { background: var(--disaster); border: none; color: white; padding: 10px 20px; border-radius: 40px; cursor: pointer; transition: 0.2s; }
+        .scenario-btn:hover { opacity: 0.8; transform: translateY(-2px); }
+        .sample-btn { background: var(--primary); border: none; color: white; padding: 8px 16px; border-radius: 40px; cursor: pointer; margin: 3px; font-size: 12px; }
+        .input-area { background: var(--bg-card); border-radius: 24px; padding: 20px; margin-bottom: 20px; }
+        textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border); border-radius: 20px; padding: 15px; color: var(--text); font-size: 14px; resize: vertical; margin-bottom: 10px; font-family: inherit; }
+        .send-btn { background: var(--primary); color: white; border: none; padding: 12px 30px; border-radius: 40px; cursor: pointer; font-size: 16px; }
+        .reports-area { background: var(--bg-card); border-radius: 24px; padding: 20px; min-height: 400px; }
+        .report { background: var(--bg-input); border-radius: 16px; padding: 15px; margin-bottom: 15px; }
+        .report-header { border-bottom: 2px solid var(--disaster); padding-bottom: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; }
+        .toast { position: fixed; bottom: 20px; left: 20px; background: var(--primary); color: white; padding: 12px 24px; border-radius: 40px; z-index: 2000; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
+        .back-home { text-align: center; margin-top: 20px; }
+        .back-home a { color: var(--primary); text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div><h2>🌪️ MAEK7 Disaster Prediction</h2><p style="color: var(--disaster);">التنبؤ بالكوارث الطبيعية وتحليل المخاطر</p></div>
+        <div><input type="password" id="apiKey" class="api-input" placeholder="🔑 مفتاح Gemini API" oninput="saveKey()"><div class="badge" id="apiStatus" style="margin-top:8px;">⚙️ انتظار</div></div>
+        <button id="themeToggle" class="badge" style="cursor:pointer;">🌙</button>
+    </div>
+
+    <div class="scenario-types">
+        <button class="scenario-btn" data-type="flood">🌊 فيضانات</button>
+        <button class="scenario-btn" data-type="earthquake">🌋 زلازل</button>
+        <button class="scenario-btn" data-type="fire">🔥 حرائق الغابات</button>
+        <button class="scenario-btn" data-type="hurricane">🌀 أعاصير</button>
+        <button class="scenario-btn" data-type="drought">🏜️ جفاف</button>
+        <button class="scenario-btn" data-type="tsunami">🌊 تسونامي</button>
+    </div>
+
+    <div class="input-area">
+        <textarea id="analysisInput" rows="4" placeholder="أدخل بيانات الأرصاد أو وصف الموقع... (مثال: منطقة ساحلية، أمطار غزيرة، نشاط زلزالي)"></textarea>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <button class="sample-btn" data-sample="flood1">🌊 أمطار 150mm/24h - ساحل الإسكندرية</button>
+            <button class="sample-btn" data-sample="earthquake1">🌋 زلزال بقوة 5.5 - شمال المغرب</button>
+            <button class="sample-btn" data-sample="fire1">🔥 درجة حرارة 45°C ورطوبة 10% - غابات</button>
+            <button class="sample-btn" data-sample="hurricane1">🌀 رياح 120km/h - المحيط الأطلسي</button>
+        </div>
+        <button id="sendBtn" class="send-btn">🔮 تنبؤ وتحليل المخاطر</button>
+    </div>
+
+    <div class="reports-area" id="reportsArea"></div>
+    <div class="back-home"><a href="MAEK7_Hub.html">← العودة إلى الرئيسية</a></div>
+</div>
+
+<script type="module">
+    import { GoogleGenerativeAI } from "@google/generative-ai";
+    let reports = [], isProcessing = false;
+    const apiInput = document.getElementById('apiKey'), apiStatus = document.getElementById('apiStatus');
+    const analysisInput = document.getElementById('analysisInput'), sendBtn = document.getElementById('sendBtn');
+    const reportsArea = document.getElementById('reportsArea'), themeToggle = document.getElementById('themeToggle');
+    
+    const sampleData = {
+        flood1: "منطقة ساحلية منخفضة، هطول أمطار بمعدل 150 ملم خلال 24 ساعة، مستوى البحر مرتفع، التربة مشبعة بالمياه، توقعات باستمرار الأمطار ليومين.",
+        earthquake1: "هزة أرضية بقوة 5.5 درجة، عمق 10 كم، مركزها 30 كم شمال مدينة تطوان، نشاط زلزالي سابق في المنطقة، مبانٍ غير مقاومة.",
+        fire1: "درجة حرارة 45 درجة مئوية، رطوبة نسبية 10%، رياح شمالية غربية سرعة 40 كم/س، غطاء نباتي كثيف (صنوبر)، جفاف مستمر لثلاثة أشهر.",
+        hurricane1: "إعصار تصنيف 2، سرعة رياح 120 كم/س، ضغط جوي 970 هيكتوباسكال، اتجاه الشمال الغربي، ارتفاع الأمواج 5 أمتار."
+    };
+    
+    function hasKey() { const key = apiInput?.value.trim(); return key && key.length > 10; }
+    function updateStatus() { apiStatus.innerHTML = hasKey() ? '🟢 جاهز' : '🔴 انتظار'; apiStatus.style.color = hasKey() ? '#10b981' : '#ef4444'; }
+    window.saveKey = function() { const key = apiInput?.value.trim(); if(key) localStorage.setItem('maek7_disaster_key', key); updateStatus(); };
+    function showToast(msg) { const t=document.createElement('div'); t.className='toast'; t.innerText=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),3000); }
+    function renderReports() { reportsArea.innerHTML = reports.map(r => `<div class="report"><div class="report-header"><strong>📋 ${r.type}</strong><span>${new Date(r.date).toLocaleString('ar')}</span></div><div>${r.text.replace(/\n/g,'<br>')}</div></div>`).join(''); }
+    async function analyze(text, type) { const key=apiInput.value.trim(); if(!key) throw new Error("أضف مفتاح Gemini API"); const genAI=new GoogleGenerativeAI(key); const model=genAI.getGenerativeModel({model:"gemini-2.5-flash"}); const prompt=`أنت خبير في علوم الأرض والتنبؤ بالكوارث. حلل البيانات التالية وقدم تقريراً شاملاً:\n${text}\n\nيتضمن التقرير: تقييم المخاطر (احتمال وقوع الكارثة %)، المناطق المتأثرة، الإجراءات الوقائية، خطة الاستجابة الطارئة، وتوصيات للمواطنين.`; const result=await model.generateContent(prompt); return result.response.text(); }
+    async function sendAnalysis() { if(isProcessing) return; const text=analysisInput.value.trim(); if(!text){showToast("أدخل بيانات الطقس أو الموقع"); return;} isProcessing=true; const waitId=reports.length; reports.push({type:"جاري التحليل...", text:"🌪️ جاري التنبؤ بالمخاطر...", date:Date.now()}); renderReports(); try{ const result=await analyze(text,"analysis"); reports[waitId]={type:"تقرير التنبؤ بالكوارث", text:result, date:Date.now()}; localStorage.setItem('maek7_disaster_reports',JSON.stringify(reports)); renderReports(); showToast("✅ تم التنبؤ"); }catch(err){ reports[waitId]={type:"خطأ", text:`❌ ${err.message}`, date:Date.now()}; renderReports(); showToast(err.message,true); } finally{ isProcessing=false; analysisInput.value=''; } }
+    sendBtn.onclick = sendAnalysis;
+    document.querySelectorAll('.scenario-btn').forEach(btn=>{ btn.onclick=()=>{ analysisInput.value=`تحليل خطر ${btn.innerText} - يرجى إدخال بيانات الموقع والأرصاد`; analysisInput.focus(); }; });
+    document.querySelectorAll('.sample-btn').forEach(btn=>{ btn.onclick=()=>{ analysisInput.value=sampleData[btn.dataset.sample]; sendAnalysis(); }; });
+    themeToggle.onclick = () => { document.body.classList.toggle('light-mode'); localStorage.setItem('maek7_disaster_theme',document.body.classList.contains('light-mode')?'light':'dark'); };
+    const savedKey=localStorage.getItem('maek7_disaster_key'); if(savedKey) apiInput.value=savedKey; updateStatus();
+    const savedReports=localStorage.getItem('maek7_disaster_reports'); if(savedReports){try{reports=JSON.parse(savedReports); renderReports();}catch(e){}}
+    const savedTheme=localStorage.getItem('maek7_disaster_theme'); if(savedTheme==='light') document.body.classList.add('light-mode');
+</script>
+</body>
+</html>
